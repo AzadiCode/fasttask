@@ -104,7 +104,7 @@ def wd_got_card(u, chat, text, st):
     fee = 0                                             # کارمزد برداشت نداریم
     st.update(step="wd_ok", card=card_no, fee=fee)
     set_state(u["_id"], st)
-    send(chat, rtl(WD_CONFIRM.format(net=rial(st["amt"]), card=card_no)),
+    send(chat, rtl(WD_CONFIRM.format(net=rial(st["amt"]), card=card_no) + "\n\n" + WD_RULE.format(days=int(S("wd_hold_days")))),
          [[B(BTN_OK, "wdok", "success"), B(B_CANCEL, "wal", "danger")]])
 
 
@@ -121,11 +121,18 @@ def wd_confirm(cq, u, chat, mid):
                               "card": st["card"], "status": "pending", "t": time.time()}).inserted_id
     for a in ADMINS:
         send(a, ADM_WD.format(uid=u["_id"], name=esc(u["name"]), net=rial(net), card=st["card"]), admin_kb(pid))
-    view(chat, mid, WD_SENT, back_kb())
+    view(chat, mid, rtl(WD_SENT + "\n\n" + WD_RULE.format(days=int(S("wd_hold_days")))), back_kb())
 
 
 def admin_pay(cq, cmd, pid):
     new = "done" if cmd == "pa" else "rejected"
+    w = db.pays.find_one({"_id": oid(pid), "status": "pending", "kind": "wd"}) if cmd == "pa" else None
+    if w:                                               # شرط برداشت
+        usr = db.users.find_one({"_id": w["uid"]}) or {}
+        if usr.get("coins", 0) < 0 or usr.get("neg_at", 0) >= w["t"]:
+            return ans(cq, ADM_WD_NEG, True)
+        if time.time() < w["t"] + S("wd_hold_days") * 86400:
+            return ans(cq, ADM_WD_WAIT, True)
     p = db.pays.find_one_and_update({"_id": oid(pid), "status": "pending"},
                                     {"$set": {"status": new, "by": cq["from"]["id"], "t2": time.time()}})
     if not p:

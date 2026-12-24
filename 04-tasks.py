@@ -57,8 +57,9 @@ def reaction_total(o):
 def is_member(chat_id, uid):
     """True / False ، یا None اگر تلگرام جواب درست نداد."""
     r = tg("getChatMember", chat_id=chat_id, user_id=uid)
-    if not r.get("ok"):
-        return False if "not found" in str(r.get("description")).lower() else None
+    if not r.get("ok"):                             # «chat not found» و بقیه‌ی خطاها = نامشخص، نه خروج
+        d = str(r.get("description")).lower()
+        return False if any(x in d for x in ("user not found", "member not found", "participant_id_invalid")) else None
     m = r["result"]
     return m["status"] in ("creator", "administrator", "member") or bool(m.get("is_member"))
 
@@ -141,22 +142,39 @@ def schedule_stay(rid):
     db.done.update_one({"_id": rid}, {"$set": {"until": until, "check_at": min(until, time.time() + CHECK_HOURS * 3600)}})
 
 
+def self_left(m):
+    """فقط وقتی خود کاربر خارج شده؛ حذف/مسدودسازی توسط ادمین False است."""
+    old, new = m.get("old_chat_member") or {}, m.get("new_chat_member") or {}
+    inside = lambda x: x.get("status") in ("creator", "administrator", "member") or bool(x.get("is_member"))
+    uid = new.get("user", {}).get("id")
+    return (inside(old) and not inside(new) and new.get("status") != "kicked"
+            and uid is not None and m.get("from", {}).get("id") == uid)
+
+
 def on_chat_member(m):
-    """خروج از کانال همان لحظه بررسی می‌شود (ربات باید ادمین باشد)."""
-    new = m.get("new_chat_member") or {}
-    if new.get("status") not in ("left", "kicked"):
+    """تنها جای جریمه‌ی خروج از کانال/گروه (ربات باید ادمین باشد)."""
+    if not self_left(m):
         return
-    uid, chat_id = new.get("user", {}).get("id"), m.get("chat", {}).get("id")
-    ids = [o["_id"] for o in db.orders.find({"chat_id": chat_id}, {"_id": 1})]
-    while True:
-        rec = db.done.find_one_and_update({"uid": uid, "cid": {"$in": ids}, "check_at": {"$exists": True}},
-                                          {"$unset": {"check_at": ""}})
-        if not rec:
-            break
-        if rec.get("until") and time.time() > rec["until"]:
-            continue                                     # مهلت تمام شده؛ پایین‌تر با جریمه‌ی کمتر بررسی می‌شود
-        recheck(rec)
-    late_leave(uid, ids)
+    uid, chat_id = m["new_chat_member"]["user"]["id"], m.get("chat", {}).get("id")
+    orders = {o["_id"]: o for o in db.orders.find({"chat_id": chat_id, "mode": "join"})}
+    q = {"uid": uid, "cid": {"$in": list(orders)}, "pre": {"$ne": True}, "left": {"$ne": True},
+         "$or": [{"check_at": {"$exists": True}}, {"until": {"$exists": True}}]}
+    for rec in list(db.done.find(q)):
+        if not db.done.find_one_and_update({"_id": rec["_id"], "left": {"$ne": True}},
+                                           {"$set": {"left": True}, "$unset": {"check_at": ""}}):
+            continue                                     # هر عضویت فقط یک بار
+        late = bool(rec.get("until")) and time.time() > rec["until"]
+        apply_leave(rec, orders[rec["cid"]], S("late_penalty" if late else "leave_penalty"), not late)
+
+
+def on_join_request(m):
+    """درخواست عضویت کاربران ربات در کانالی که سفارش فعال دارد خودکار تأیید می‌شود."""
+    chat_id, uid = m.get("chat", {}).get("id"), m.get("from", {}).get("id")
+    if not db.users.find_one({"_id": uid}) or not db.orders.find_one({"chat_id": chat_id, "mode": "join", "status": "active"}):
+        return
+    r = tg("approveChatJoinRequest", chat_id=chat_id, user_id=uid)
+    if not r.get("ok"):
+        log.warning("approve %s %s: %s", chat_id, uid, r.get("description"))
 
 
 def post_claim(code, ctx):
@@ -243,18 +261,18 @@ def settle_counts():
 
 def pay_referrer(u):
     """پاداش دعوت: یک بار، وقتی دوست دعوت‌شده ref_tasks تسک (مثلاً 5 عضویت) را انجام داد.
-    هر دو نفر: سکه + تومان + یک کارگر معدن."""
+    دعوت‌کننده: سکه + تومان + یک کارگر معدن؛ دعوت‌شده: فقط تومان."""
     if not u.get("ref") or u.get("ref_paid"):
         return
     if not db.users.find_one_and_update({"_id": u["_id"], "ref_paid": {"$ne": True}}, {"$set": {"ref_paid": True}}):
         return
     bank_mine(u["ref"])                                # تولید تا این لحظه با تعداد کارگران قبلی ثبت شود
-    bank_mine(u["_id"])
     bonus, tm = S("ref_bonus"), int(S("ref_toman"))
     db.users.update_one({"_id": u["ref"]}, {"$inc": {"coins": round(bonus, 4), "refs": 1, "toman": tm}})
-    db.users.update_one({"_id": u["_id"]}, {"$inc": {"coins": round(bonus, 4), "extra_w": 1, "toman": tm}})
-    send(u["ref"], N_REF.format(bonus=fmt(bonus), toman=rial(tm)))
-    send(u["_id"], N_REF_NEW.format(bonus=fmt(bonus), toman=rial(tm)))
+    db.users.update_one({"_id": u["_id"]}, {"$inc": {"toman": tm}})
+    send(u["ref"], N_REF.format(name=esc(u["name"]), n=int(S("ref_tasks")), bonus=fmt(bonus), toman=rial(tm)))
+    if tm:
+        send(u["_id"], N_REF_NEW.format(toman=rial(tm)))
 
 
 def pay_commission(u, o):
@@ -264,56 +282,41 @@ def pay_commission(u, o):
         db.users.update_one({"_id": u["ref"]}, {"$inc": {"coins": round(c, 4), "ref_income": round(c, 4)}})
 
 
+def mark_negative(u):
+    """زمان منفی‌شدن سکه؛ برای شرط برداشت."""
+    if u["coins"] < 0:
+        db.users.update_one({"_id": u["_id"]}, {"$set": {"neg_at": time.time()}})
+
+
 def apply_leave(rec, o, pen, strike):
     """جریمه‌ی خروج از کانال/گروه؛ در هر حالت owner_refund به صاحب سفارش برمی‌گردد. متن به کاربر مهلت را لو نمی‌دهد."""
     inc = {"coins": -round(pen, 4)}
     if strike:
         inc["strikes"] = 1
     u = db.users.find_one_and_update({"_id": rec["uid"]}, {"$inc": inc}, return_document=ReturnDocument.AFTER)
-    refund = S("owner_refund")
+    mark_negative(u)
+    refund = S("owner_refund_early" if strike else "owner_refund")   # strike = خروج زودتر از مهلت
     if refund > 0:
         add_coins(o["owner"], refund)
         send(o["owner"], N_OWNER_LEFT.format(title=esc(o["title"]), refund=fmt(refund)))
     send(rec["uid"], N_LEFT.format(title=esc(o["title"]), penalty=fmt(pen), coins=fmt(u["coins"])))
 
 
-def late_leave(uid, ids):
-    """خروج بعد از مهلت (مثلاً بعد از یک هفته): جریمه‌ی کمتر، بدون اخطار؛ هر عضویت فقط یک بار."""
-    q = {"uid": uid, "cid": {"$in": ids}, "pre": {"$ne": True}, "left": {"$ne": True}, "vcheck": {"$exists": False},
-         "check_at": {"$exists": False}, "until": {"$lte": time.time()}}
-    for rec in list(db.done.find(q)):
-        if not db.done.find_one_and_update({"_id": rec["_id"], "left": {"$ne": True}}, {"$set": {"left": True}}):
-            continue
-        o = db.orders.find_one({"_id": rec["cid"]})
-        if not o or o["mode"] != "join":
-            continue
-        if is_member(o["chat_id"], uid) is not False:    # هنوز عضو است یا نتیجه نامشخص
-            db.done.update_one({"_id": rec["_id"]}, {"$unset": {"left": ""}})
-            continue
-        apply_leave(rec, o, S("late_penalty"), False)
-
-
 def recheck(rec):
-    """تا پایان مهلت ماندن: اگر خارج شده، جریمه می‌شود و (برای عضویت) به صاحب سفارش سکه برمی‌گردد."""
+    """بازبینی ریکشن گروه تا پایان مهلت. خروج از کانال فقط در on_chat_member جریمه می‌شود،
+    چون getChatMember فرق لفت دادن و حذف توسط ادمین را نشان نمی‌دهد."""
     o = db.orders.find_one({"_id": rec["cid"]})
-    if not o:
+    if not o or o["mode"] == "join":
         return
-    ok = is_member(o["chat_id"], rec["uid"]) if o["mode"] == "join" else group_reacted(o, rec["uid"])
-    if ok is None:                                   # خطای موقت: یک ساعت بعد دوباره
-        db.done.update_one({"_id": rec["_id"]}, {"$set": {"check_at": time.time() + 3600}})
-        return
-    if ok:
+    if group_reacted(o, rec["uid"]):
         until = rec.get("until", 0)                     # رکوردهای قدیمی بدون مهلت همین‌جا تمام می‌شوند
         if time.time() < until:
             db.done.update_one({"_id": rec["_id"]},
                                {"$set": {"check_at": min(until, time.time() + CHECK_HOURS * 3600)}})
         return
-    if o["mode"] == "join":
-        db.done.update_one({"_id": rec["_id"]}, {"$set": {"left": True}})
-        apply_leave(rec, o, S("leave_penalty"), True)       # زودتر از مهلت: جریمه‌ی کامل + اخطار
-        return
     u = db.users.find_one_and_update({"_id": rec["uid"]}, {"$inc": {"coins": -rec["reward"], "strikes": 1}},
                                      return_document=ReturnDocument.AFTER)
+    mark_negative(u)
     r = db.orders.update_one({"_id": o["_id"], "status": {"$in": ["active", "done"]}},
                              {"$inc": {"left": 1}, "$set": {"status": "active"}})
     if r.modified_count:

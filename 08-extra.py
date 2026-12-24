@@ -81,7 +81,7 @@ def captcha_answer(cq, u, chat, mid, arg):
         return captcha_send(u, chat, mid)
     db.users.update_one({"_id": u["_id"]}, {"$set": {"cap_ok": True}, "$unset": {"cap": "", "cap_bad": "", "cap_until": ""}})
     u["cap_ok"] = True
-    ans(cq, CAP_OK.format(coins=fmt(u["coins"])))
+    ans(cq, CAP_OK_REF if u.get("ref") else CAP_OK.format(coins=fmt(u["coins"])))
     if gate(u, chat, mid):
         view(chat, mid, menu_text(u), menu_kb())
 

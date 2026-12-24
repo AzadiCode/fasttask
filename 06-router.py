@@ -15,6 +15,8 @@ def on_message(msg):
             if ref != chat and db.users.find_one({"_id": ref}):
                 db.users.update_one({"_id": chat}, {"$set": {"ref": ref}})
                 u["ref"] = ref
+                db.users.update_one({"_id": chat}, {"$set": {"coins": 0}})   # دعوت‌شده هدیه‌ی استارت نمی‌گیرد
+                u["coins"] = 0
                 tm = int(S("ref_toman"))
                 send(ref, N_REF_JOIN.format(name=esc(u["name"]), id=chat, n=int(S("ref_tasks")), bonus=fmt(S("ref_bonus")),
                                             toman_part=N_TM_PART.format(toman=rial(tm)) if tm else ""))
@@ -177,6 +179,8 @@ def hook():
             on_reaction(up["message_reaction"])
         elif "message_reaction_count" in up:
             on_reaction_count(up["message_reaction_count"])
+        elif "chat_join_request" in up:
+            on_join_request(up["chat_join_request"])
         elif "chat_member" in up:
             on_chat_member(up["chat_member"])
         elif "my_chat_member" in up:
@@ -225,5 +229,5 @@ def boot():
     load_texts()
     tg("setWebhook", url=BASE_URL + "/hook", secret_token=HOOK_SECRET,
        allowed_updates=["message", "callback_query", "message_reaction", "message_reaction_count",
-                        "my_chat_member", "chat_member"])
+                        "my_chat_member", "chat_member", "chat_join_request"])
     tg("setMyCommands", commands=[{"command": "start", "description": "منوی اصلی"}, {"command": "help", "description": "راهنما"}])

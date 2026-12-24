@@ -53,7 +53,7 @@
 - **کارمزدها**: انتقال سکه `transfer_fee`=5٪ (از مبلغ ارسالی). **فروش بازار** `market_fee`=3٪ از دریافتی فروشنده (`sale_net(price)` = `int(price*(100-fee)/100)`؛ خریدار قیمت کامل می‌دهد؛ در `db.market` فیلد `net` ذخیره می‌شود و تاریخچه‌ی فروشنده `net` را نشان می‌دهد). **کارمزد برداشت ندارد** (`fee=0` ثابت در `wd_got_card`؛ فیلد `fee` در `db.pays` برای سازگاری با درخواست‌های قدیمی می‌ماند). حداقل برداشت `min_withdraw`=50,000 تومان.
 - **کیف پول**: صفحه فقط موجودی + دکمه‌های واریز/برداشت/تاریخچه. واریز و برداشت با دکمه‌ی تأیید/رد مدیر.
 - **تسک عضویت**: `show_task` فقط `pick_task` را می‌خواند (اولین سفارش فعالِ انجام‌نشده). دکمه‌ی لینک = `BTN_GO_NAMED` با نام کانال/گروه (۲۸ نویسه). اگر چیزی نمانده `TASK_NONE` (پیام «همه را عضو شده‌اید، چند دقیقه بعد بیایید»).
-- **خروج از کانال (قانون فعلی)**: `chat_member` → `on_chat_member` (04-tasks). قبل از مهلت `hold_days`(7): `recheck` → `apply_leave(..., leave_penalty=1, strike=True)`. بعد از مهلت: `late_leave` → `late_penalty`=0.5، بدون اخطار، هر عضویت فقط یک بار (`done.left`). در هر دو حالت `owner_refund`=0.5 به صاحب سفارش برمی‌گردد. **متن‌های کاربر هرگز تعداد روز را نمی‌گویند** (`N_LEFT` و `EARN/TASK/HELP` فقط «خارج نشوید؛ جریمه دارد»)؛ فقط مدیر در `/settings` می‌بیند.
+- **خروج از کانال (قانون فعلی)**: فقط `chat_member` → `on_chat_member` (04-tasks) و فقط اگر خود کاربر خارج شده باشد (`self_left`)؛ حذف توسط ادمین و خطای تلگرام جریمه ندارد. قبل از مهلت `hold_days`(7): `leave_penalty`=1 + اخطار؛ بعد از آن `late_penalty`=0.5 بدون اخطار؛ هر عضویت فقط یک بار (`done.left`). در هر دو حالت به صاحب سفارش برمی‌گردد: زود `owner_refund_early`=0.75، دیر `owner_refund`=0.5. **متن‌های کاربر هرگز تعداد روز را نمی‌گویند** (`N_LEFT` و `EARN/TASK/HELP` فقط «خارج نشوید؛ جریمه دارد»)؛ فقط مدیر در `/settings` می‌بیند.
 - **هدیه‌ی ورود**: `get_user` (01-core) — `count_documents({}) < early_count` (20) → `early_bonus` (10) وگرنه `start_bonus` (5). شمارش همه‌ی کاربران موجود (تست‌ها هم) را می‌شمارد؛ برای تنظیم دستی `/set early_count`. هدیه‌ی ورود در پیام تأیید کپچا (`CAP_OK`) نشان داده می‌شود.
 - **اعلان دعوت**: وقتی کاربر تازه با `ref_` استارت می‌زند، `06-router.py` فوراً `N_REF_JOIN` (نام + آیدی + شرط پاداش) را برای دعوت‌کننده می‌فرستد؛ پاداش واقعی بعد از `ref_tasks` تسک با `pay_referrer`.
 - **اخطار (strikes)**: سیستم فعال (`STRIKE_LIMIT`=9، بسته‌شدن جمع‌آوری سکه با `A_BANNED`) ولی شمارنده‌اش هیچ‌جا به کاربر نشان داده نمی‌شود (نه در حساب، نه در اعلان‌ها). `STRIKES_LINE` در متن‌ها بلااستفاده است.
@@ -66,6 +66,8 @@
 
 ## Tunables / env
 `BOT_TOKEN` (اجباری)، `MONGO_URI`، `ADMIN_IDS` (بدون آن واریز/برداشت/پشتیبانی غیرفعال)، `TASKS_CHANNEL(_URL)`، `CHECK_HOURS`، `STRIKE_LIMIT`، `DAILY_TASKS`، `MAX_QTY`، `MAX_ACTIVE`، `REACT_ENABLED`. تنظیمات `/set`: `join_reward leave_penalty owner_refund order_cost start_bonus ref_bonus ref_toman ref_tasks commission worker_rate mine_cap max_workers transfer_fee min_transfer hold_days late_penalty early_count early_bonus min_sell min_deposit min_withdraw market_fee card card_name`.
+
+- **دعوت (قانون فعلی)**: دعوت‌شده هدیه‌ی استارت، سکه و کارگر نمی‌گیرد؛ فقط `ref_toman` بعد از `ref_tasks` عضویت. دعوت‌کننده مثل قبل.
 
 ## Changelog (ARCHIVE — اینجا بایست مگر کاربر تاریخچه خواست؛ هر دور یک خط)
 - R-simple: ویرایشگر متن ساده شد (۶ بخش، پیش‌نمایش بدون کد و اسم کلید، متن‌های پنل مدیر پنهان).

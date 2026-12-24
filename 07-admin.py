@@ -4,19 +4,20 @@ import datetime
 
 NUM_KEYS = {
     "join_reward": "پاداش عضویت", "leave_penalty": "جریمه‌ی خروج زودتر از مهلت", "late_penalty": "جریمه‌ی خروج بعد از مهلت",
-    "early_count": "تعداد کاربران اول با هدیه‌ی بیشتر", "early_bonus": "هدیه‌ی استارت کاربران اول", "owner_refund": "بازگشت به صاحب سفارش بعد از خروج",
-    "order_cost": "هزینه‌ی هر عضو در سفارش", "start_bonus": "هدیه‌ی استارت", "ref_bonus": "سکه‌ی دعوت (برای هر دو نفر)",
+    "early_count": "تعداد کاربران اول با هدیه‌ی بیشتر", "early_bonus": "هدیه‌ی استارت کاربران اول", "owner_refund": "بازگشت به صاحب سفارش (خروج بعد از مهلت)",
+    "owner_refund_early": "بازگشت به صاحب سفارش (خروج زود)",
+    "order_cost": "هزینه‌ی هر عضو در سفارش", "start_bonus": "هدیه‌ی استارت", "ref_bonus": "سکه‌ی دعوت (دعوت‌کننده)",
     "commission": "پورسانت دعوت‌کننده", "ref_toman": "تومان دعوت (برای هر دو نفر)", "ref_tasks": "تعداد تسک لازم برای پاداش دعوت", "worker_rate": "تولید روزانه‌ی هر کارگر", "mine_cap": "گنجایش معدن",
     "max_workers": "سقف کارگران", "transfer_fee": "کارمزد انتقال (درصد)", "min_transfer": "حداقل انتقال",
     "hold_days": "روزهای ماندن اجباری", "min_sell": "حداقل سکه برای فروش",
-    "min_deposit": "حداقل واریز (تومان)", "min_withdraw": "حداقل برداشت (تومان)",
+    "min_deposit": "حداقل واریز (تومان)", "min_withdraw": "حداقل برداشت (تومان)", "wd_hold_days": "روزهای انتظار برداشت",
     "market_fee": "کارمزد فروش بازار (درصد)",
 }
 TXT_KEYS = {"card": "شماره کارت واریز", "card_name": "نام صاحب کارت"}
 SET_GROUPS = [                                          # بخش‌های صفحه‌ی تنظیمات پنل (نام بخش‌ها: AP_GROUPS)
     ["join_reward", "start_bonus", "early_count", "early_bonus", "ref_bonus", "ref_toman", "ref_tasks", "commission"],
-    ["leave_penalty", "late_penalty", "owner_refund", "hold_days"],
-    ["order_cost", "transfer_fee", "min_transfer", "market_fee", "min_sell", "min_deposit", "min_withdraw", "card", "card_name"],
+    ["leave_penalty", "late_penalty", "owner_refund", "owner_refund_early", "hold_days"],
+    ["order_cost", "transfer_fee", "min_transfer", "market_fee", "min_sell", "min_deposit", "min_withdraw", "wd_hold_days", "card", "card_name"],
     ["worker_rate", "mine_cap", "max_workers"],
 ]
 ADMIN_HELP = ("<b>مدیریت</b>\n/admin — پنل مدیریت\n/settings — مقدارهای فعلی\n/set کلید مقدار — تغییر تنظیم\n"
