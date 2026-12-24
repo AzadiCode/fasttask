@@ -67,7 +67,7 @@
 ## Tunables / env
 `BOT_TOKEN` (اجباری)، `MONGO_URI`، `ADMIN_IDS` (بدون آن واریز/برداشت/پشتیبانی غیرفعال)، `TASKS_CHANNEL(_URL)`، `CHECK_HOURS`، `STRIKE_LIMIT`، `DAILY_TASKS`، `MAX_QTY`، `MAX_ACTIVE`، `REACT_ENABLED`. تنظیمات `/set`: `join_reward leave_penalty owner_refund order_cost start_bonus ref_bonus ref_toman ref_tasks commission worker_rate mine_cap max_workers transfer_fee min_transfer hold_days late_penalty early_count early_bonus min_sell min_deposit min_withdraw market_fee card card_name`.
 
-- **دعوت (قانون فعلی)**: دعوت‌شده هدیه‌ی استارت، سکه و کارگر نمی‌گیرد؛ فقط `ref_toman` بعد از `ref_tasks` عضویت. دعوت‌کننده مثل قبل.
+- **دعوت (قانون فعلی)**: دعوت‌شده هدیه‌ی استارت عادی را می‌گیرد، ولی سکه‌ی دعوت و کارگر اضافه نمی‌گیرد؛ فقط `ref_toman` بعد از `ref_tasks` عضویت. دعوت‌کننده مثل قبل.
 
 ## Changelog (ARCHIVE — اینجا بایست مگر کاربر تاریخچه خواست؛ هر دور یک خط)
 - R-simple: ویرایشگر متن ساده شد (۶ بخش، پیش‌نمایش بدون کد و اسم کلید، متن‌های پنل مدیر پنهان).

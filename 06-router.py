@@ -15,8 +15,6 @@ def on_message(msg):
             if ref != chat and db.users.find_one({"_id": ref}):
                 db.users.update_one({"_id": chat}, {"$set": {"ref": ref}})
                 u["ref"] = ref
-                db.users.update_one({"_id": chat}, {"$set": {"coins": 0}})   # دعوت‌شده هدیه‌ی استارت نمی‌گیرد
-                u["coins"] = 0
                 tm = int(S("ref_toman"))
                 send(ref, N_REF_JOIN.format(name=esc(u["name"]), id=chat, n=int(S("ref_tasks")), bonus=fmt(S("ref_bonus")),
                                             toman_part=N_TM_PART.format(toman=rial(tm)) if tm else ""))
