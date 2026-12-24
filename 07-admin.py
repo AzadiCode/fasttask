@@ -110,6 +110,7 @@ def ap_members(chat, mid):
     kb = [[B(AP_B_ON, "ap:l:on:0", "success"), B(AP_B_NEW, "ap:l:new:0")],
           [B(AP_B_RICH, "ap:l:rich:0"), B(AP_B_TOP, "ap:l:top:0")],
           [B(AP_B_BAN, "ap:l:ban:0", "danger"), B(AP_B_FIND, "ap:s", "primary")],
+          [B(AP_B_WARN, "ap:l:warn:0"), B(AP_B_LEFT, "ap:l:left:0")],
           [B(AP_B_REFRESH, "ap:m"), B(B_BACK, "ap:home")]]
     view(chat, mid, AP_MEM.format(**member_stats()), kb)
 
@@ -118,7 +119,9 @@ LISTS = {"on": (lambda: {"seen": {"$gt": time.time() - ONLINE_SEC}}, [("seen", -
          "new": (lambda: {}, [("joined", -1)]),
          "rich": (lambda: {}, [("coins", -1)]),
          "top": (lambda: {}, [("tasks", -1)]),
-         "ban": (lambda: {"strikes": {"$gte": STRIKE_LIMIT}}, [("joined", -1)])}
+         "ban": (lambda: {"strikes": {"$gte": STRIKE_LIMIT}}, [("joined", -1)]),
+         "warn": (lambda: {"strikes": {"$gt": 0}}, [("strikes", -1)]),
+         "left": (lambda: {"_id": {"$in": db.done.distinct("uid", {"left": True})}}, [("joined", -1)])}
 
 
 def ap_list(chat, mid, kind, page):
@@ -201,7 +204,12 @@ def ap_stats(chat, mid):
     now = time.time()
     agg = next(iter(db.users.aggregate([{"$group": {"_id": None, "c": {"$sum": "$coins"}, "h": {"$sum": "$hold"},
                                                     "t": {"$sum": "$toman"}}}])), {})
-    text = AP_STATS.format(**member_stats(), coins=fmt(agg.get("c", 0)), hold=fmt(agg.get("h", 0)),
+    st = next(iter(db.users.aggregate([{"$group": {"_id": None, "s": {"$sum": "$strikes"}}}])), {})
+    real = {"pre": {"$ne": True}}                       # عضویت‌هایی که از طریق ربات انجام شده
+    text = AP_STATS.format(**member_stats(), all_joins=db.done.count_documents(real),
+                           joins7=db.done.count_documents({**real, "t": {"$gt": now - 7 * 86400}}),
+                           lefts=db.done.count_documents({"left": True}), left_users=len(db.done.distinct("uid", {"left": True})),
+                           strikes_sum=st.get("s", 0), warned=_cnt({"strikes": {"$gt": 0}}), coins=fmt(agg.get("c", 0)), hold=fmt(agg.get("h", 0)),
                            orders=db.orders.count_documents({"status": "active"}), ads=db.market.count_documents({"status": "open"}),
                            joins=db.done.count_documents({"t": {"$gt": now - 86400}, "pre": {"$ne": True}}),
                            toman=rial(agg.get("t", 0)), wd=rial(sum_pays("wd", "pending")), dep=rial(sum_pays("dep", "done")),

@@ -152,7 +152,7 @@ def show_task(u, chat, mid):
     o = pick_task(u)
     if not o:
         return view(chat, mid, TASK_NONE, [[B(BTN_MINE, "mine", "success")], [B(B_BACK, "earn")]])
-    view(chat, mid, rtl(TASK.format(title=esc(o["title"]), reward=fmt(reward_of(o)),
+    view(chat, mid, rtl(TASK.format(title=esc(o["title"]), reward=fmt(reward_of(o)), coins=fmt(u["coins"]),
                                 penalty=fmt(S("leave_penalty")))),
          [[U(BTN_GO_NAMED.format(title=o["title"][:28]), link_of(o), "primary")],
           [B(BTN_JOINED, f"jc:{o['_id']}", "success"), B(BTN_NEXT, f"jn:{o['_id']}")],
