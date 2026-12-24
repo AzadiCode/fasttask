@@ -111,7 +111,7 @@ def ap_members(chat, mid):
           [B(AP_B_RICH, "ap:l:rich:0"), B(AP_B_TOP, "ap:l:top:0")],
           [B(AP_B_BAN, "ap:l:ban:0", "danger"), B(AP_B_FIND, "ap:s", "primary")],
           [B(AP_B_WARN, "ap:l:warn:0"), B(AP_B_LEFT, "ap:l:left:0")],
-          [B(AP_B_RMAX, "ap:l:rmax:0"), B(AP_B_RMIN, "ap:l:rmin:0")],
+          [B(AP_B_REFS, "ap:l:refs:0")],
           [B(AP_B_REFRESH, "ap:m"), B(B_BACK, "ap:home")]]
     view(chat, mid, AP_MEM.format(**member_stats()), kb)
 
@@ -127,14 +127,13 @@ LISTS = {"on": (lambda: {"seen": {"$gt": time.time() - ONLINE_SEC}}, [("seen", -
 
 def ap_refs(chat, mid, kind, page):
     """رتبه‌بندی بر اساس تعداد دعوت (فقط کسانی که حداقل یک دعوت دارند)."""
-    d = 1 if kind == "rmin" else -1
     rows = list(db.users.aggregate([{"$match": {"ref": {"$nin": [None, ""]}}}, {"$group": {"_id": "$ref", "n": {"$sum": 1}}},
-                                    {"$sort": {"n": d, "_id": 1}}]))
+                                    {"$sort": {"n": -1, "_id": 1}}]))
     pages = max(1, -(-len(rows) // PAGE))
     page = min(max(page, 0), pages - 1)
     part = rows[page * PAGE:(page + 1) * PAGE]
     names = {u["_id"]: u.get("name") for u in db.users.find({"_id": {"$in": [r["_id"] for r in part]}})}
-    kb = [[B(f"{(names.get(r['_id']) or '—')[:16]} · {r['n']} دعوت", f"ap:u:{r['_id']}")] for r in part]
+    kb = [[B(f"{page * PAGE + i}. {(names.get(r['_id']) or '—')[:16]} · {r['n']} دعوت", f"ap:u:{r['_id']}")] for i, r in enumerate(part, 1)]
     nav = ([B(BTN_PREV, f"ap:l:{kind}:{page - 1}")] if page > 0 else []) + \
           ([B(AP_B_NEXT, f"ap:l:{kind}:{page + 1}")] if page < pages - 1 else [])
     if nav:
@@ -144,7 +143,7 @@ def ap_refs(chat, mid, kind, page):
 
 
 def ap_list(chat, mid, kind, page):
-    if kind in ("rmax", "rmin"):
+    if kind == "refs":
         return ap_refs(chat, mid, kind, page)
     if kind not in LISTS:
         return ap_members(chat, mid)
