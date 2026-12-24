@@ -111,6 +111,7 @@ def ap_members(chat, mid):
           [B(AP_B_RICH, "ap:l:rich:0"), B(AP_B_TOP, "ap:l:top:0")],
           [B(AP_B_BAN, "ap:l:ban:0", "danger"), B(AP_B_FIND, "ap:s", "primary")],
           [B(AP_B_WARN, "ap:l:warn:0"), B(AP_B_LEFT, "ap:l:left:0")],
+          [B(AP_B_RMAX, "ap:l:rmax:0"), B(AP_B_RMIN, "ap:l:rmin:0")],
           [B(AP_B_REFRESH, "ap:m"), B(B_BACK, "ap:home")]]
     view(chat, mid, AP_MEM.format(**member_stats()), kb)
 
@@ -124,7 +125,27 @@ LISTS = {"on": (lambda: {"seen": {"$gt": time.time() - ONLINE_SEC}}, [("seen", -
          "left": (lambda: {"_id": {"$in": db.done.distinct("uid", {"left": True})}}, [("joined", -1)])}
 
 
+def ap_refs(chat, mid, kind, page):
+    """رتبه‌بندی بر اساس تعداد دعوت (فقط کسانی که حداقل یک دعوت دارند)."""
+    d = 1 if kind == "rmin" else -1
+    rows = list(db.users.aggregate([{"$match": {"ref": {"$nin": [None, ""]}}}, {"$group": {"_id": "$ref", "n": {"$sum": 1}}},
+                                    {"$sort": {"n": d, "_id": 1}}]))
+    pages = max(1, -(-len(rows) // PAGE))
+    page = min(max(page, 0), pages - 1)
+    part = rows[page * PAGE:(page + 1) * PAGE]
+    names = {u["_id"]: u.get("name") for u in db.users.find({"_id": {"$in": [r["_id"] for r in part]}})}
+    kb = [[B(f"{(names.get(r['_id']) or '—')[:16]} · {r['n']} دعوت", f"ap:u:{r['_id']}")] for r in part]
+    nav = ([B(BTN_PREV, f"ap:l:{kind}:{page - 1}")] if page > 0 else []) + \
+          ([B(AP_B_NEXT, f"ap:l:{kind}:{page + 1}")] if page < pages - 1 else [])
+    if nav:
+        kb.append(nav)
+    kb.append([B(AP_B_REFRESH, f"ap:l:{kind}:{page}"), B(B_BACK, "ap:m")])
+    view(chat, mid, AP_LIST_HEAD.format(title=AP_LIST[kind], n=len(rows), p=page + 1, pages=pages) + ("" if rows else "\n" + AP_EMPTY), kb)
+
+
 def ap_list(chat, mid, kind, page):
+    if kind in ("rmax", "rmin"):
+        return ap_refs(chat, mid, kind, page)
     if kind not in LISTS:
         return ap_members(chat, mid)
     q, srt = LISTS[kind][0](), LISTS[kind][1]
@@ -164,7 +185,7 @@ def ap_user(chat, mid, uid, note=""):
                           status=AP_BANNED if banned else AP_OK, joined=when(d.get("joined")),
                           seen="آنلاین" if d.get("seen", 0) > time.time() - ONLINE_SEC else ago(d.get("seen")),
                           coins=fmt(d.get("coins", 0)), hold=fmt(d.get("hold", 0)), toman=rial(d.get("toman", 0)),
-                          tasks=d.get("tasks", 0), lefts=db.done.count_documents({"uid": uid, "left": True}), refs=d.get("refs", 0), strikes=d.get("strikes", 0), limit=STRIKE_LIMIT,
+                          tasks=d.get("tasks", 0), lefts=db.done.count_documents({"uid": uid, "left": True}), refs=d.get("refs", 0), invited=db.users.count_documents({"ref": uid}), strikes=d.get("strikes", 0), limit=STRIKE_LIMIT,
                           orders=db.orders.count_documents({"owner": uid, "status": "active"}), ref=d.get("ref") or "—")
     kb = [[B(AP_B_COIN, f"ap:c:{uid}", "primary"), B(AP_B_TOMAN, f"ap:tm:{uid}", "primary")],
           [B(AP_B_DM, f"ap:d:{uid}"), B(AP_B_UNBAN if banned else AP_B_BAN1, f"ap:b:{uid}", "success" if banned else "danger")],
@@ -206,7 +227,9 @@ def ap_stats(chat, mid):
                                                     "t": {"$sum": "$toman"}}}])), {})
     st = next(iter(db.users.aggregate([{"$group": {"_id": None, "s": {"$sum": "$strikes"}}}])), {})
     real = {"pre": {"$ne": True}}                       # عضویت‌هایی که از طریق ربات انجام شده
-    text = AP_STATS.format(**member_stats(), all_joins=db.done.count_documents(real),
+    text = AP_STATS.format(**member_stats(), all_refs=_cnt({"ref": {"$nin": [None, ""]}}),
+                           ok_refs=next(iter(db.users.aggregate([{"$group": {"_id": None, "s": {"$sum": "$refs"}}}])), {}).get("s", 0),
+                           all_joins=db.done.count_documents(real),
                            joins7=db.done.count_documents({**real, "t": {"$gt": now - 7 * 86400}}),
                            lefts=db.done.count_documents({"left": True}), left_users=len(db.done.distinct("uid", {"left": True})),
                            strikes_sum=st.get("s", 0), warned=_cnt({"strikes": {"$gt": 0}}), coins=fmt(agg.get("c", 0)), hold=fmt(agg.get("h", 0)),
