@@ -164,7 +164,7 @@ def ap_user(chat, mid, uid, note=""):
                           status=AP_BANNED if banned else AP_OK, joined=when(d.get("joined")),
                           seen="آنلاین" if d.get("seen", 0) > time.time() - ONLINE_SEC else ago(d.get("seen")),
                           coins=fmt(d.get("coins", 0)), hold=fmt(d.get("hold", 0)), toman=rial(d.get("toman", 0)),
-                          tasks=d.get("tasks", 0), refs=d.get("refs", 0), strikes=d.get("strikes", 0), limit=STRIKE_LIMIT,
+                          tasks=d.get("tasks", 0), lefts=db.done.count_documents({"uid": uid, "left": True}), refs=d.get("refs", 0), strikes=d.get("strikes", 0), limit=STRIKE_LIMIT,
                           orders=db.orders.count_documents({"owner": uid, "status": "active"}), ref=d.get("ref") or "—")
     kb = [[B(AP_B_COIN, f"ap:c:{uid}", "primary"), B(AP_B_TOMAN, f"ap:tm:{uid}", "primary")],
           [B(AP_B_DM, f"ap:d:{uid}"), B(AP_B_UNBAN if banned else AP_B_BAN1, f"ap:b:{uid}", "success" if banned else "danger")],

@@ -309,7 +309,7 @@ AP_USER = ("<b>👤 {name}</b>\n"
            "<blockquote>شناسه: <code>{id}</code>\nیوزرنیم: {uname}\nوضعیت: <b>{status}</b>\nعضویت: {joined}\n"
            "آخرین فعالیت: {seen}</blockquote>\n"
            "<blockquote>سکه: <b>{coins}</b> (در انتظار تأیید {hold})\nکیف پول: <b>{toman}</b> تومان\n"
-           "تسک انجام‌شده: <b>{tasks}</b>\nدعوت موفق: <b>{refs}</b>\nاخطار: <b>{strikes}</b> از {limit}\n"
+           "تسک انجام‌شده: <b>{tasks}</b>\nلفت‌داده: <b>{lefts}</b>\nدعوت موفق: <b>{refs}</b>\nاخطار: <b>{strikes}</b> از {limit}\n"
            "سفارش فعال: <b>{orders}</b>\nدعوت‌کننده: {ref}</blockquote>")
 AP_OK, AP_BANNED = "فعال", "مسدود"
 AP_B_COIN, AP_B_TOMAN = "🪙 تغییر سکه", "💵 تغییر تومان"
